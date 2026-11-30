@@ -1,4 +1,5 @@
 ﻿using CUCoreLib.Saving;
+using MothCharacterMod.Patches;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -34,6 +35,7 @@ namespace MothCharacterMod
             if (body.GetComponent<MothCharacter>() != null)
                 return;
             body.gameObject.AddComponent<MothCharacter>();
+            TogetherCharacterPatch.OnMothRestored(body);
             Plugin.Logger.LogInfo($"Restored characterId={characterId}");
         }
     }

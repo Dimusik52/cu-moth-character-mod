@@ -1,7 +1,9 @@
-﻿using HarmonyLib;
+﻿using CUCoreLib.Networking;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -15,10 +17,23 @@ namespace MothCharacterMod.Patches
         [HarmonyPatch(typeof(PreRunScript))]
         internal static class PreRunPatch
         {
+            private static bool _mothSelectedInTogether;
+
+            internal static bool MothSelectedInTogether => _mothSelectedInTogether;
+
+            [HarmonyPatch(nameof(PreRunScript.SelectCharacter))]
+            [HarmonyPrefix]
+            private static void ClearMothSelection()
+            {
+                _mothSelectedInTogether = false;
+            }
+
             [HarmonyPatch(nameof(PreRunScript.Start))]
             [HarmonyPostfix]
             private static void Postfix(PreRunScript __instance)
             {
+                TogetherCharacterPatch.ResetSession();
+                _mothSelectedInTogether = false;
 
                 var expieButton = __instance.charImages[0].GetComponent<Button>();
 
@@ -30,7 +45,16 @@ namespace MothCharacterMod.Patches
                 mothButton.onClick = new Button.ButtonClickedEvent();
                 mothButton.onClick.AddListener(() =>
                 {
-                    __instance.SelectCharacter(3);
+                    if (!MultiplayerApi.IsRunning)
+                    {
+                        __instance.SelectCharacter(3);
+                        return;
+                    }
+                    __instance.SelectCharacter(0);
+                    _mothSelectedInTogether = true;
+                    __instance.UpdateCharacterText();
+
+                    Plugin.Logger.LogInfo("[Together] Selected Moth using character=0");
                 });
 
                 var innerIndex = __instance.charInnerImages[0].transform.GetSiblingIndex();
@@ -62,7 +86,7 @@ namespace MothCharacterMod.Patches
             [HarmonyPostfix]
             private static void SetMothCharacterTextInfo(PreRunScript __instance)
             {
-                if (PreRunScript.characterSelected == 3)
+                if (GetVisualCharacterIndex() == 3)
                     __instance.charSelectName.text = "[SAW-??] «Moth»";
             }
 
@@ -73,11 +97,19 @@ namespace MothCharacterMod.Patches
                 var getInt = AccessTools.Method(typeof(PlayerPrefs), nameof(PlayerPrefs.GetInt), new[] { typeof(string) });
                 var readUnlock = AccessTools.Method(typeof(PreRunPatch), nameof(ReadUnlock));
 
+                var selectedField = AccessTools.Field(typeof(PreRunScript), nameof(PreRunScript.characterSelected));
+                var getVisualIndex = AccessTools.Method(typeof(PreRunPatch), nameof(GetVisualCharacterIndex));
+
                 foreach (var instruction in instructions)
                 {
                     if (instruction.Calls(getInt))
                     {
                         instruction.operand = readUnlock;
+                    }
+                    else if (instruction.opcode == OpCodes.Ldsfld && Equals(instruction.operand, selectedField))
+                    {
+                        instruction.opcode = OpCodes.Call;
+                        instruction.operand = getVisualIndex;
                     }
 
                     yield return instruction;
@@ -87,6 +119,11 @@ namespace MothCharacterMod.Patches
             private static int ReadUnlock(string key)
             {
                 return key == "wonchar2" ? 1 : PlayerPrefs.GetInt(key);
+            }
+
+            private static int GetVisualCharacterIndex()
+            {
+                return _mothSelectedInTogether ? 3 : PreRunScript.characterSelected;
             }
 
         }

@@ -16,12 +16,14 @@ using CUCoreLib.Data;
 using CUCoreLib.Helpers;
 using CUCoreLib.Registries;
 using CUCoreLib.Saving;
+using MothCharacterMod.Patches;
 
 
 namespace MothCharacterMod
 {
     [BepInPlugin(ModGUID, ModName, ModVersion)]
-    [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)] 
+    [BepInDependency("net.cucorelib", BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency("CasualtiesMP", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
         public const string ModGUID = "cu.mothcharactermod";
@@ -40,6 +42,7 @@ namespace MothCharacterMod
             SaveRegistry.RegisterBodyProvider($"{ModGUID}.character", new MothCharacterSaveProvider());
 
             _harmony.PatchAll();
+            TogetherCharacterPatch.Register(_harmony);
             Logger.LogInfo($"Plugin {ModName} is loaded!");
 
             DoStuff();
