@@ -37,6 +37,8 @@ namespace MothCharacterMod
             Logger = base.Logger;
             Instance = this;
 
+            SaveRegistry.RegisterBodyProvider($"{ModGUID}.character", new MothCharacterSaveProvider());
+
             _harmony.PatchAll();
             Logger.LogInfo($"Plugin {ModName} is loaded!");
 
