@@ -13,50 +13,56 @@ namespace MothCharacterMod
     {
         public const string CharacterId = "moth";
 
-        private const string DownTorsoSpriteName = "experimentDownTorso";
+        private static readonly string[] BodySpriteNames =
+        {
+            "experimentCrus",
+            "experimentDownArm",
+            "experimentDownTorso",
+            "experimentFoot",
+            "experimentHandB",
+            "experimentHandF",
+            "experimentTail",
+            "experimentThigh",
+            "experimentUpArm",
+            "experimentUpTorso",
+        };
 
         private readonly List<(SpriteRenderer Renderer, Sprite Original, Sprite Replacement)> _replacedSprites = new();
 
         private void Start()
         {
-            var renderers = GetComponentsInChildren<SpriteRenderer>(true)
-                .Where(renderer => renderer.sprite != null && renderer.sprite.name == DownTorsoSpriteName)
-                .ToArray();
+            var renderersBySprite = GetComponentsInChildren<SpriteRenderer>(true)
+                .Where(renderer => renderer.sprite != null)
+                .ToLookup(renderer => renderer.sprite.name);
 
-            Plugin.Logger.LogInfo($"[MothVisual] Down torso matches: {renderers.Length}");
 
-            if (renderers.Length == 0) return;
-
-            const string resourceName = "MothCharacterMod.assets.motthew.Body.experimentDownTorso.png";
-
-            using var stream = typeof(MothCharacter).Assembly.GetManifestResourceStream(resourceName);
-            if (stream == null )
+            foreach (var spriteName in BodySpriteNames)
             {
-                Plugin.Logger.LogWarning($"[MothVisual] Missing resource: {resourceName}");
-                return;
-            }
+                var renderers = renderersBySprite[spriteName];
+                if (!renderers.Any()) continue;
 
-            using var buffer = new MemoryStream();
-            stream.CopyTo(buffer);
-            var pngBytes = buffer.ToArray();
+                var resourceName = $"MothCharacterMod.assets.motthew.Body.{spriteName}.png";
+                var pngBytes = ReadEmbeddedPng(resourceName);
+                if (pngBytes == null) continue;
 
-            foreach (var renderer in renderers)
-            {
-                var original = renderer.sprite;
-                var pivot = new Vector2(
-                    original.pivot.x / original.rect.width,
-                    original.pivot.y / original.rect.height);
-
-                var replacement = AssetLoader.LoadSpriteFromBytes(pngBytes, original.pixelsPerUnit, pivot);
-
-                if (replacement == null)
+                foreach (var renderer in renderers)
                 {
-                    Plugin.Logger.LogWarning("[MothVisual] Could not decode down torso PNG");
-                    continue;
-                }
+                    var original = renderer.sprite;
+                    var pivot = new Vector2(
+                        original.pivot.x / original.rect.width,
+                        original.pivot.y / original.rect.height);
 
-                _replacedSprites.Add((renderer, original, replacement));
-                renderer.sprite = replacement;
+                    var replacement = AssetLoader.LoadSpriteFromBytes(pngBytes, original.pixelsPerUnit, pivot);
+
+                    if (replacement == null)
+                    {
+                        Plugin.Logger.LogWarning($"[MothVisual] Could not decode {spriteName} PNG");
+                        continue;
+                    }
+
+                    _replacedSprites.Add((renderer, original, replacement));
+                    renderer.sprite = replacement;
+                }
             }
 
             Plugin.Logger.LogInfo($"[MothVisual] Replaced {_replacedSprites.Count} torso sprites");
@@ -75,6 +81,22 @@ namespace MothCharacterMod
                 Destroy(replacement);
                 Destroy(texture);
             }
+        }
+
+        private byte[] ReadEmbeddedPng(string resourceName)
+        {
+            using var stream = typeof(MothCharacter).Assembly.GetManifestResourceStream(resourceName);
+            if (stream == null)
+            {
+                Plugin.Logger.LogWarning($"[MothVisual] Missing resource: {resourceName}");
+                return null;
+            }
+
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            var pngBytes = buffer.ToArray();
+
+            return pngBytes;
         }
     }
 }
