@@ -43,6 +43,7 @@ namespace MothCharacterMod
 
             _harmony.PatchAll();
             TogetherCharacterPatch.Register(_harmony);
+            WoundViewPatch.RegisterTogether(_harmony);
             Logger.LogInfo($"Plugin {ModName} is loaded!");
 
             DoStuff();

@@ -183,7 +183,7 @@ namespace MothCharacterMod
             }
         }
 
-        private byte[] ReadEmbeddedPng(string resourceName)
+        internal static byte[] ReadEmbeddedPng(string resourceName)
         {
             using var stream = typeof(MothCharacter).Assembly.GetManifestResourceStream(resourceName);
             if (stream == null)
