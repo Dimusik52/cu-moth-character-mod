@@ -131,7 +131,22 @@ namespace MothCharacterMod.Patches
             private static void SetMothCharacterTextInfo(PreRunScript __instance)
             {
                 if (GetVisualCharacterIndex() == 3)
+                {
                     __instance.charSelectName.text = "[SAW-??] «Moth»";
+                    __instance.charSelectNotes.text = """
+                        [FAMILY] "test"
+                        [CALLOUT_QUOTE] "test"
+                        [SUCCESS_PREDICTION] "???%"
+                        [NOTES] "test"
+                        """;
+                    __instance.charSelectQuirks.text = "MOTH_SELECT_QUIRKS_TEXT";
+                    __instance.charSelectStats.text = """ 
+                        [STR] ??
+                        [RES] ??
+                        [INT] ??
+                        """; // Take stats from MothCharacter.{field}
+                }
+                    
             }
 
             [HarmonyPatch("HandleCharacterSelect")]

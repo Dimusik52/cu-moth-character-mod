@@ -81,6 +81,9 @@ namespace MothCharacterMod.Patches
                 return;
             }
 
+            if (view.speciesText != null)
+                view.speciesText.text = "MOTH";
+
             ApplySprite(view, view.disfiguredImage, "disfiguredExpWound.png");
             ApplySprite(view, view.eyeGoneImage, "eyeGoneExpWound.png");
             ApplySprite(view, view.bothEyesGoneImage, "eyeGoneExpWound.png");
