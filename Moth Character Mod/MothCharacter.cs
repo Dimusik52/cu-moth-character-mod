@@ -15,6 +15,7 @@ namespace MothCharacterMod
         public const string CharacterId = "moth";
 
         internal bool AirJumpUsed {  get; set; }
+        internal bool IsGliding { get; set; }
 
         private static readonly string[] BodySpriteNames =
         {
