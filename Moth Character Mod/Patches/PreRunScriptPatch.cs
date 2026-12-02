@@ -1,5 +1,6 @@
 ﻿using CUCoreLib.Networking;
 using HarmonyLib;
+using CUCoreLib.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +18,10 @@ namespace MothCharacterMod.Patches
         [HarmonyPatch(typeof(PreRunScript))]
         internal static class PreRunPatch
         {
+            private const string PortraitResource = "MothCharacterMod.assets.motthew.Head.experimentHead.png";
+            private const string OutlineResource = "MothCharacterMod.assets.motthew.testOutline.png";
+            private static Sprite _mothPortrait;
+            private static Sprite _mothOutline;
             private static bool _mothSelectedInTogether;
 
             internal static bool MothSelectedInTogether => _mothSelectedInTogether;
@@ -60,8 +65,11 @@ namespace MothCharacterMod.Patches
                 var innerIndex = __instance.charInnerImages[0].transform.GetSiblingIndex();
                 var podiumIndex = __instance.charPodiums[0].transform.GetSiblingIndex();
 
-                __instance.charImages.Add(mothButton.GetComponent<Image>());
-                __instance.charInnerImages.Add(mothButton.transform.GetChild(innerIndex).GetComponent<Image>());
+                var outline = mothButton.GetComponent<Image>();
+                var portrait = mothButton.transform.GetChild(innerIndex).GetComponent<Image>();
+                ApplyMothPortrait(outline, portrait);
+                __instance.charImages.Add(outline);
+                __instance.charInnerImages.Add(portrait);
                 __instance.charPodiums.Add(mothButton.transform.GetChild(podiumIndex).GetComponent<Image>());
 
 
@@ -80,6 +88,42 @@ namespace MothCharacterMod.Patches
                     position.x = -795f + 530f * i;
                     cards[i].localPosition = position;
                 }
+            }
+
+            private static void ApplyMothPortrait(Image outline, Image portrait)
+            {
+                if (_mothPortrait == null || _mothOutline == null)
+                {
+                    var portraitPng = MothCharacter.ReadEmbeddedPng(PortraitResource);
+                    var outlinePng = MothCharacter.ReadEmbeddedPng(OutlineResource);
+                    if (portraitPng == null || outlinePng == null)
+                        return;
+
+                    _mothPortrait ??= AssetLoader.LoadSpriteFromBytes(portraitPng, 100f);
+                    _mothOutline ??= AssetLoader.LoadSpriteFromBytes(outlinePng, 100f);
+                    if (_mothPortrait == null || _mothOutline == null)
+                    {
+                        Plugin.Logger.LogWarning("[MothMenu] Could not decode Moth portrait or outline");
+                        return;
+                    }
+                }
+
+                outline.sprite = _mothOutline;
+                outline.preserveAspect = true;
+                portrait.sprite = _mothPortrait;
+                portrait.preserveAspect = true;
+
+                var outlineRect = outline.rectTransform;
+                var availableSize = outlineRect.rect.size;
+                var outlinePixels = _mothOutline.rect.size;
+                var scale = Mathf.Min(availableSize.x / outlinePixels.x, availableSize.y / outlinePixels.y);
+                var center = new Vector2(0.5f, 0.5f);
+                var portraitRect = portrait.rectTransform;
+                portraitRect.anchorMin = outlineRect.pivot;
+                portraitRect.anchorMax = outlineRect.pivot;
+                portraitRect.pivot = center;
+                portraitRect.sizeDelta = _mothPortrait.rect.size * scale;
+                portraitRect.anchoredPosition = Vector2.Scale(outlinePixels * scale, center - outlineRect.pivot);
             }
 
             [HarmonyPatch(nameof(PreRunScript.UpdateCharacterText))]
