@@ -4,6 +4,7 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -23,6 +24,15 @@ namespace MothCharacterMod.Patches
 
         private const string GlideChannel = "cu.mothcharactermod.glide";
         private const string AirJumpChannel = "cu.mothcharactermod.airjump";
+        private const string BiteChannel = "cu.mothcharactermod.bite";
+
+        private static MethodInfo _getSyncInfoByItem;
+        private static MethodInfo _getSyncInfoById;
+        private static MethodInfo _checkItemReach;
+        private static ConstructorInfo _networkIdConstructor;
+        private static PropertyInfo _syncInfoNetworkId;
+        private static PropertyInfo _syncInfoItem;
+        private static FieldInfo _networkIdValue;
         internal static void Register(Harmony harmony) 
         {
             RegisterBodyLogging(harmony);
@@ -206,6 +216,42 @@ namespace MothCharacterMod.Patches
 
             Func<uint, JToken, JToken> airJumpHandler = ReceiveAirJumpRequest;
             register.Invoke(null, new object[] { AirJumpChannel, airJumpHandler });
+
+            if (ResolveBiteItemSync())
+            {
+                Func<uint, JToken, JToken> biteHandler = ReceiveBiteRequest;
+                register.Invoke(null, new object[] { BiteChannel, biteHandler });
+            }
+            else
+            {
+                Plugin.Logger.LogWarning("[Together] Could not resolve item synchronization for Moth bites");
+            }
+        }
+
+        private static bool ResolveBiteItemSync()
+        {
+            var itemSync = AccessTools.TypeByName("Together.ItemSync");
+            var syncInfo = AccessTools.TypeByName("Together.SyncInfo");
+            var networkId = AccessTools.TypeByName("Together.knetid");
+            if (itemSync == null || syncInfo == null || networkId == null)
+                return false;
+
+            var outSyncInfo = syncInfo.MakeByRefType();
+            _getSyncInfoByItem = AccessTools.Method(
+                itemSync, "TryGetItemSyncInfo", new[] { typeof(Item), outSyncInfo });
+            _getSyncInfoById = AccessTools.Method(
+                itemSync, "TryGetItemSyncInfo", new[] { networkId, outSyncInfo });
+            _checkItemReach = AccessTools.Method(
+                itemSync, "CheckIfBodyReachThisItem",
+                new[] { typeof(Item), typeof(Body), typeof(float), typeof(bool) });
+            _networkIdConstructor = AccessTools.Constructor(networkId, new[] { typeof(ushort) });
+            _syncInfoNetworkId = AccessTools.Property(syncInfo, "syncId");
+            _syncInfoItem = AccessTools.Property(syncInfo, "item");
+            _networkIdValue = AccessTools.Field(networkId, "id");
+
+            return _getSyncInfoByItem != null && _getSyncInfoById != null &&
+                _networkIdConstructor != null && _syncInfoNetworkId != null &&
+                _syncInfoItem != null && _networkIdValue != null;
         }
 
         private static JToken LogClientSelection(uint senderId, JToken payload)
@@ -285,6 +331,62 @@ namespace MothCharacterMod.Patches
                 Plugin.Logger.LogInfo($"[AirJump] player={senderId}, accepted=True");
             else
                 Plugin.Logger.LogInfo($"[AirJump] player={senderId}, accepted=False, reason={rejectionReason}");
+            return null;
+        }
+
+        internal static void BiteInTogether(Body body, Item item)
+        {
+            if (item == null)
+                return;
+
+            if (MultiplayerApi.IsServer)
+            {
+                if (CanReachBiteItem(body, item))
+                    MothFood.TryBite(body, item);
+                return;
+            }
+
+            var args = new object[] { item, null };
+            if (_getSyncInfoByItem?.Invoke(null, args) is not true || args[1] == null ||
+                _syncInfoNetworkId?.GetValue(args[1]) is not object networkId ||
+                _networkIdValue?.GetValue(networkId) is not ushort itemId)
+            {
+                Plugin.Logger.LogWarning("[Bite] The item has no network ID");
+                return;
+            }
+
+            if (!MultiplayerApi.SendToServer(BiteChannel, new JObject { ["itemId"] = itemId }, true))
+                Plugin.Logger.LogWarning($"[Bite] Could not send request for item={itemId}");
+        }
+
+        private static bool CanReachBiteItem(Body body, Item item)
+        {
+            return body.GetAllItemsThorough().Contains(item) ||
+                _checkItemReach?.Invoke(null, new object[] { item, body, 10f, true }) is true;
+        }
+
+        private static JToken ReceiveBiteRequest(uint senderId, JToken payload)
+        {
+            if (!MultiplayerApi.IsRunning || !MultiplayerApi.IsServer ||
+                senderId > ushort.MaxValue ||
+                !BodiesByPlayerId.TryGetValue((ushort)senderId, out var body) ||
+                body == null || payload is not JObject data ||
+                data["itemId"]?.Type != JTokenType.Integer ||
+                !ushort.TryParse(data["itemId"].ToString(), out var itemId))
+                return null;
+
+            var networkId = _networkIdConstructor.Invoke(new object[] { itemId });
+            var args = new object[] { networkId, null };
+            if (_getSyncInfoById.Invoke(null, args) is not true || args[1] == null ||
+                _syncInfoItem.GetValue(args[1]) is not Item item || item == null ||
+                !CanReachBiteItem(body, item))
+            {
+                Plugin.Logger.LogInfo($"[Bite] player={senderId}, item={itemId}, accepted=False, reason=item unavailable or out of reach");
+                return null;
+            }
+
+            bool accepted = MothFood.TryBite(body, item);
+            Plugin.Logger.LogInfo($"[Bite] player={senderId}, item={itemId}, accepted={accepted}");
             return null;
         }
 

@@ -18,6 +18,7 @@ namespace MothCharacterMod
         internal bool IsGliding { get; set; }
         internal bool WantsToGlide { get; set; }
         internal bool LastSentGlideHeld { get; set; }
+        internal bool RejectCurrentFood { get; set; }
 
         private static readonly string[] BodySpriteNames =
         {
