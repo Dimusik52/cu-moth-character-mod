@@ -1,9 +1,5 @@
-﻿using HarmonyLib;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using CUCoreLib.Networking;
+using HarmonyLib;
 using UnityEngine;
 
 namespace MothCharacterMod.Patches
@@ -11,6 +7,8 @@ namespace MothCharacterMod.Patches
     [HarmonyPatch]
     internal class BodyJumpPatch
     {
+        private const float AirJumpStaminaCost = 3f;
+
         [HarmonyPatch(typeof(Body), nameof(Body.Jump))]
         [HarmonyPrefix]
         private static void Prefix(Body __instance, out float __state)
@@ -23,32 +21,66 @@ namespace MothCharacterMod.Patches
         private static void Postfix(Body __instance, float __state)
         {
             bool vanillaJumped = __instance.jumpCooldown > __state;
+            if (vanillaJumped)
+                return;
 
-            if (vanillaJumped || __instance.grounded || __instance.jumpCooldown > 0f)
+            if (!MultiplayerApi.TryGetLocalBody(out var localBody) || __instance != localBody)
                 return;
 
             if (!Input.GetKeyDown(KeyBinds.GetBind("jump")))
                 return;
 
-            var moth = __instance.GetComponent<MothCharacter>();
-            if (moth == null || moth.AirJumpUsed || __instance.stamina < 3f) 
-                return;
+            bool predictOnClient = MultiplayerApi.IsRunning && !MultiplayerApi.IsServer;
+            TryApplyAirJump(__instance, predictOnClient, out _);
+        }
 
-            var rb = __instance.rb;
+        internal static bool TryApplyAirJump(Body body, bool predictOnClient, out string rejectionReason)
+        {
+            var moth = body.GetComponent<MothCharacter>();
+            rejectionReason = body switch
+            {
+                _ when moth == null => "missing MothCharacter",
+                _ when moth.AirJumpUsed => "air jump already used",
+                _ when body.grounded => "grounded",
+                _ when body.jumpCooldown > 0.001f => $"jump cooldown ({body.jumpCooldown:F3}s)",
+                _ when !body.standing => "not standing",
+                _ when !body.conscious => "unconscious",
+                _ when !body.movingAllowed => "movement blocked",
+                _ when body.forceWalk => "forced to walk",
+                _ when body.inWater => "in water",
+                _ when body.currentClimbable != null => "climbing",
+                _ when body.stamina < AirJumpStaminaCost => $"insufficient stamina ({body.stamina:F2})",
+                _ when body.maxEncumberance <= 0f => "carry capacity not available",
+                _ when body.rb == null => "missing rigidbody",
+                _ => null
+            };
+            if (rejectionReason != null)
+                return false;
 
-            if (__instance.maxEncumberance <= 0f)
-                return;
-
-            float load = __instance.totalEncumberance / __instance.maxEncumberance;
-
+            float load = body.totalEncumberance / body.maxEncumberance;
             float multiplier = 1.5f * (1f - Mathf.InverseLerp(0.25f, 1f, load));
-            if (multiplier <= 0f) return;
+            float boost = body.actualJumpSpeed * multiplier;
+            if (boost <= 0f)
+            {
+                rejectionReason = $"no upward boost (load={load:P0}, boost={boost:F2})";
+                return false;
+            }
 
-            float boost = __instance.actualJumpSpeed * multiplier;
+            if (predictOnClient && !TogetherCharacterPatch.SendAirJumpRequest())
+            {
+                rejectionReason = "request could not be sent";
+                return false;
+            }
 
+            var rb = body.rb;
             rb.AddForce(Vector2.up * (rb.mass * boost), ForceMode2D.Impulse);
-            __instance.stamina -= 3f;
             moth.AirJumpUsed = true;
+
+            if (!predictOnClient)
+                body.stamina -= AirJumpStaminaCost;
+
+            Plugin.Logger.LogInfo($"[AirJump] predicted={predictOnClient}, boost={boost:F2}, stamina={body.stamina:F2}");
+            return true;
         }
 
         [HarmonyPatch(typeof(Body), nameof(Body.HandleGroundedState))]

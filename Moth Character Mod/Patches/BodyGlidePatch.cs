@@ -1,4 +1,5 @@
-﻿using HarmonyLib;
+﻿using CUCoreLib.Networking;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,13 +17,32 @@ namespace MothCharacterMod.Patches
         private static void FixedUpdate(Body __instance)
         {
             var moth = __instance.GetComponent<MothCharacter>();
-            if (moth == null || __instance.inWater || __instance.grounded ||
-                !__instance.standing || __instance.currentClimbable != null) return;
+            if (moth == null)
+                return;
 
             moth.IsGliding = false;
 
-            if (PlayerCamera.main.body == null || __instance != PlayerCamera.main.body) return;
-            if (!Input.GetKey(KeyBinds.GetBind("jump")))
+            bool isMultiplayer = MultiplayerApi.IsRunning;
+            bool isServer = isMultiplayer && MultiplayerApi.IsServer;
+            bool isLocal = MultiplayerApi.TryGetLocalBody(out var localBody)
+                && __instance == localBody;
+
+            if (!isLocal && !isServer)
+                return;
+
+            bool held;
+            if (isLocal)
+            {
+                held = Input.GetKey(KeyBinds.GetBind("jump"));
+                TogetherCharacterPatch.SendGlideInput(moth, held);
+            }
+            else
+            {
+                held = moth.WantsToGlide;
+            }
+
+            if (!held || __instance.inWater || __instance.grounded ||
+                !__instance.standing || __instance.currentClimbable != null)
                 return;
 
 
@@ -35,7 +55,7 @@ namespace MothCharacterMod.Patches
 
             if (velocity.y < targetY)
             {
-                Plugin.Logger.LogInfo($"[Gliding] vel.y={velocity.y}, targetY={targetY}, stamina={__instance.stamina}");
+                Plugin.Logger.LogInfo($"[Gliding] vel.y={velocity.y}, targetY={targetY}, stamina={__instance.stamina}, isServer={isServer}, isLocal={isLocal}");
 
                 float gravity = Mathf.Abs(Physics2D.gravity.y * __instance.rb.gravityScale);
                 float braking = gravity + 15f;
@@ -43,7 +63,8 @@ namespace MothCharacterMod.Patches
                 velocity.y = Mathf.MoveTowards(
                     velocity.y, targetY, braking * Time.fixedDeltaTime);
                 __instance.SetVelocity(velocity);
-                __instance.stamina -= staminaCost;
+                if (!isMultiplayer || isServer)
+                    __instance.stamina -= staminaCost;
                 moth.IsGliding = true;
             }
         }

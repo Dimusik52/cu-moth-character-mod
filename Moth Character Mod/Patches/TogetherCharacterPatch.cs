@@ -20,6 +20,9 @@ namespace MothCharacterMod.Patches
         private static bool _hostSelectionSent;
 
         private const string SelectionChannel = "cu.mothcharactermod.selection";
+
+        private const string GlideChannel = "cu.mothcharactermod.glide";
+        private const string AirJumpChannel = "cu.mothcharactermod.airjump";
         internal static void Register(Harmony harmony) 
         {
             RegisterBodyLogging(harmony);
@@ -31,7 +34,8 @@ namespace MothCharacterMod.Patches
             if (type == null) return;
             
             RegisterLocalReadiness(harmony);
-            RegisterSelectionReceiver();
+            RegisterStaminaSyncLogging(harmony);
+            RegisterServerHandlers();
 
             var target = AccessTools.Method(type, "Server_SetReady");
             if (target == null)
@@ -180,7 +184,7 @@ namespace MothCharacterMod.Patches
             Plugin.Logger.LogInfo($"[Together] Client selection sent={sent}");
         }
 
-        private static void RegisterSelectionReceiver()
+        private static void RegisterServerHandlers()
         {
             var bridge = AccessTools.TypeByName("CUCoreLib.Networking.MultiplayerBridge");
             var register = bridge == null ? null : AccessTools.Method(
@@ -190,12 +194,18 @@ namespace MothCharacterMod.Patches
 
             if (register == null)
             {
-                Plugin.Logger.LogInfo("[Together] Selection receiver is unavailable");
+                Plugin.Logger.LogWarning("[Together] Moth server handlers are unavailable");
                 return;
             }
 
             Func<uint, JToken, JToken> handler = LogClientSelection;
             register.Invoke(null, new object[] { SelectionChannel, handler });
+
+            Func<uint, JToken, JToken> glideHandler = ReceiveGlideInput;
+            register.Invoke(null, new object[] { GlideChannel, glideHandler });
+
+            Func<uint, JToken, JToken> airJumpHandler = ReceiveAirJumpRequest;
+            register.Invoke(null, new object[] { AirJumpChannel, airJumpHandler });
         }
 
         private static JToken LogClientSelection(uint senderId, JToken payload)
@@ -218,6 +228,63 @@ namespace MothCharacterMod.Patches
 
             Plugin.Logger.LogInfo($"[Together] Selection broadcast: player={id} characterId={characterId ?? "null"} sent={sent}");
 
+            return null;
+        }
+
+        private static JToken ReceiveGlideInput(uint senderId, JToken payload)
+        {
+            if (senderId > ushort.MaxValue ||
+                payload is not JObject data ||
+                data["held"] is not JValue held ||
+                held.Type != JTokenType.Boolean ||
+                !BodiesByPlayerId.TryGetValue((ushort)senderId, out var body) ||
+                body == null)
+                return null;
+
+            var moth = body.GetComponent<MothCharacter>();
+            if (moth == null)
+                return null;
+
+            moth.WantsToGlide = (bool)held;
+            Plugin.Logger.LogInfo($"[GlideInput] player={senderId} held={moth.WantsToGlide}");
+            return null;
+        }
+
+        internal static void SendGlideInput(MothCharacter moth, bool held)
+        {
+            if (!MultiplayerApi.IsRunning || MultiplayerApi.IsServer ||
+                moth.LastSentGlideHeld == held)
+                return;
+
+            if (MultiplayerApi.SendToServer(
+                GlideChannel, new JObject { ["held"] = held }, true))
+            {
+                moth.LastSentGlideHeld = held;
+            }
+        }
+
+        internal static bool SendAirJumpRequest()
+        {
+            return MultiplayerApi.SendToServer(AirJumpChannel, new JObject(), true);
+        }
+
+        private static JToken ReceiveAirJumpRequest(uint senderId, JToken _)
+        {
+            if (!MultiplayerApi.IsRunning || !MultiplayerApi.IsServer)
+                return null;
+
+            if (senderId > ushort.MaxValue ||
+                !BodiesByPlayerId.TryGetValue((ushort)senderId, out var body) ||
+                body == null)
+            {
+                Plugin.Logger.LogInfo($"[AirJump] player={senderId}, accepted=False, reason=no player body");
+                return null;
+            }
+
+            if (BodyJumpPatch.TryApplyAirJump(body, predictOnClient: false, out var rejectionReason))
+                Plugin.Logger.LogInfo($"[AirJump] player={senderId}, accepted=True");
+            else
+                Plugin.Logger.LogInfo($"[AirJump] player={senderId}, accepted=False, reason={rejectionReason}");
             return null;
         }
 
@@ -318,6 +385,38 @@ namespace MothCharacterMod.Patches
             });
 
             Plugin.Logger.LogInfo($"[Together] Restored Moth published: player={id} sent={sent}");
+        }
+
+
+        private static void RegisterStaminaSyncLogging(Harmony harmony)
+        {
+            var target = AccessTools.Method(
+                "Together.CharacterHealthStateSyncPacket:Apply", new[] { typeof(Body) });
+
+            if (target == null) return;
+
+            harmony.Patch(
+                target,
+                prefix: new HarmonyMethod(AccessTools.Method(
+                    typeof(TogetherCharacterPatch), nameof(BeforeHealthSync))),
+                postfix: new HarmonyMethod(AccessTools.Method(
+                    typeof(TogetherCharacterPatch), nameof(AfterHealthSync))));
+        }
+
+        private static void BeforeHealthSync(Body __0, out float? __state)
+        {
+            __state = null;
+
+            if (!MultiplayerApi.TryGetLocalBody(out var localBody) || __0 != localBody)
+                return;
+
+            __state = __0.stamina;
+        }
+
+        private static void AfterHealthSync(Body __0, float? __state)
+        {
+            if (__state is float before && __0.stamina - before >= 1f)
+                Plugin.Logger.LogInfo($"[StaminaSync] {before:F2} -> {__0.stamina:F2}");
         }
 
         internal static void ResetSession()
