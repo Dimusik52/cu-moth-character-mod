@@ -40,6 +40,7 @@ namespace MothCharacterMod.Patches
         internal static bool TryApplyAirJump(Body body, bool predictOnClient, out string rejectionReason)
         {
             var moth = body.GetComponent<MothCharacter>();
+            float staminaCost = AirJumpStaminaCost * (1f + body.overEncumberance);
             rejectionReason = body switch
             {
                 _ when moth == null => "missing MothCharacter",
@@ -53,7 +54,7 @@ namespace MothCharacterMod.Patches
                 _ when body.inWater => "in water",
                 _ when MothCharacter.HasSoakedWings(body) => "soaked wings",
                 _ when body.currentClimbable != null => "climbing",
-                _ when body.stamina < AirJumpStaminaCost => $"insufficient stamina ({body.stamina:F2})",
+                _ when body.stamina < staminaCost => $"insufficient stamina ({body.stamina:F2}/{staminaCost:F2})",
                 _ when body.maxEncumberance <= 0f => "carry capacity not available",
                 _ when body.rb == null => "missing rigidbody",
                 _ => null
@@ -62,8 +63,8 @@ namespace MothCharacterMod.Patches
                 return false;
 
             float load = body.totalEncumberance / body.maxEncumberance;
-            float multiplier = 1.5f * (1f - Mathf.InverseLerp(0.25f, 1f, load));
-            float boost = body.actualJumpSpeed * multiplier;
+            //float multiplier = 1.5f * (1f - Mathf.InverseLerp(0.25f, 1f, load));
+            float boost = body.actualJumpSpeed * 1.5f;
             if (boost <= 0f)
             {
                 rejectionReason = $"no upward boost (load={load:P0}, boost={boost:F2})";
@@ -81,7 +82,7 @@ namespace MothCharacterMod.Patches
             moth.AirJumpUsed = true;
 
             if (!predictOnClient)
-                body.stamina -= AirJumpStaminaCost;
+                body.stamina -= staminaCost;
 
             Plugin.Logger.LogInfo($"[AirJump] predicted={predictOnClient}, boost={boost:F2}, stamina={body.stamina:F2}");
             return true;

@@ -50,7 +50,12 @@ namespace MothCharacterMod.Patches
             var velocity = __instance.rb.velocity;
             float targetY = -__instance.jumpSpeed * 0.8f;
 
-            float staminaCost = 10f * Time.fixedDeltaTime;
+            float overload = __instance.overEncumberance;
+            if (overload > 0.50f) return;
+
+            float costProgress = Mathf.InverseLerp(0.25f, 0.50f, overload);
+            float staminaPerSecond = Mathf.Lerp(10f, 20f, costProgress);
+            float staminaCost = staminaPerSecond * Time.fixedDeltaTime;
             if (__instance.stamina < staminaCost)
                 return;
 
