@@ -1,5 +1,6 @@
 ﻿using BepInEx.Logging;
 using CUCoreLib.Data;
+using CUCoreLib.Networking;
 using HarmonyLib;
 using System;
 using System.Collections.Generic;
@@ -28,6 +29,8 @@ namespace MothCharacterMod.Patches
                         if (body.GetComponent<MothCharacter>() == null)
                         {
                             MothCharacter character = body.gameObject.AddComponent<MothCharacter>();
+                            if (!SaveSystem.loadedRun && !MultiplayerApi.IsRunning)
+                                MothCharacter.ApplyStartingSkills(body);
                             Plugin.Logger.LogInfo($"Assigned characterId={MothCharacter.CharacterId}");
                         }
                     }

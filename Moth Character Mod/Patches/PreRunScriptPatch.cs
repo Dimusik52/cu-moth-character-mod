@@ -140,10 +140,10 @@ namespace MothCharacterMod.Patches
                         [NOTES] "test"
                         """;
                     __instance.charSelectQuirks.text = "MOTH_SELECT_QUIRKS_TEXT";
-                    __instance.charSelectStats.text = """ 
-                        [STR] ??
-                        [RES] ??
-                        [INT] ??
+                    __instance.charSelectStats.text = $""" 
+                        [STR] {MothCharacter.StartingSTR}
+                        [RES] {MothCharacter.StartingRES}
+                        [INT] {MothCharacter.StartingINT}
                         """; // Take stats from MothCharacter.{field}
                 }
                     

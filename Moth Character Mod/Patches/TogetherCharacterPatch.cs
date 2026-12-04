@@ -142,6 +142,7 @@ namespace MothCharacterMod.Patches
             }
 
             body.gameObject.AddComponent<MothCharacter>();
+            MothCharacter.ApplyStartingSkills(body);
             Plugin.Logger.LogInfo($"[Together] Assigned characterId={characterId} player={id}");
         }
 

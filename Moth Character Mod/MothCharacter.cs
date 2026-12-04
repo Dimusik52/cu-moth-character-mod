@@ -20,6 +20,12 @@ namespace MothCharacterMod
         internal bool LastSentGlideHeld { get; set; }
         internal bool RejectCurrentFood { get; set; }
 
+        internal const int StartingSTR = 9;
+        internal const int StartingRES = 6;
+        internal const int StartingINT = 9;
+
+        private const float StrengthGainMultiplier = 0.8f;
+
         private static readonly string[] BodySpriteNames =
         {
             "experimentCrus",
@@ -53,10 +59,11 @@ namespace MothCharacterMod
 
         private void Start()
         {
+            GetComponent<Body>().skills.STRGainMult = StrengthGainMultiplier;
+
             var renderersBySprite = GetComponentsInChildren<SpriteRenderer>(true)
                 .Where(renderer => renderer.sprite != null)
                 .ToLookup(renderer => renderer.sprite.name);
-
 
             foreach (var spriteName in BodySpriteNames)
             {
@@ -210,6 +217,21 @@ namespace MothCharacterMod
         internal static bool HasSoakedWings(Body body)
         {
             return body.wetness > SoakedWingsThreshold;
+        }
+
+        internal static void ApplyStartingSkills(Body body)
+        {
+            var skills = body.skills;
+
+            skills.STR = StartingSTR;
+            skills.RES = StartingRES;
+            skills.INT = StartingINT;
+
+            skills.UpdateExpBoundaries();
+
+            skills.expSTR = skills.minSTR;
+            skills.expRES = skills.minRES;
+            skills.expINT = skills.minINT;
         }
 
         private Sprite ReplaceHeadSprite(Sprite original)
