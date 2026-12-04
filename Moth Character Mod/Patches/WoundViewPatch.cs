@@ -52,6 +52,38 @@ namespace MothCharacterMod.Patches
                 ApplyMothSprites(panel.GetComponent<WoundView>());
         }
 
+        [HarmonyPatch(typeof(WoundView), nameof(WoundView.UpdateView))]
+        [HarmonyPostfix]
+        private static void AlignHandsAfterUpdate(WoundView __instance, bool __runOriginal)
+        {
+            if (!__runOriginal || __instance.body == null ||
+                __instance.body.GetComponent<MothCharacter>() == null ||
+                !SpritesByFile.TryGetValue("handOutline.png", out var handSprite))
+                return;
+
+            var limbs = __instance.limbImages;
+            if (limbs == null || limbs.Length == 0 || limbs[0] == null)
+                return;
+
+            var head = limbs[0].rectTransform;
+            foreach (var limb in limbs)
+            {
+                if (limb == null || limb.sprite != handSprite)
+                    continue;
+
+                var rect = limb.rectTransform;
+                var parent = rect.parent;
+                if (parent == null)
+                    continue;
+
+                var centerX = parent.InverseTransformPoint(head.position).x;
+                var delta = centerX - rect.localPosition.x;
+                // UpdateView resets the position and applies the pain shake before this offset.
+                if (!Mathf.Approximately(delta, 0f))
+                    rect.anchoredPosition += Vector2.right * (Mathf.Sign(delta) * HandInwardOffset);
+            }
+        }
+
         internal static void RegisterTogether(Harmony harmony)
         {
             var target = AccessTools.Method(
@@ -108,32 +140,22 @@ namespace MothCharacterMod.Patches
                 }
                 else
                 {
-                    ApplyLimbSprite(view, outline, limbs[0]);
+                    ApplyLimbSprite(view, outline);
                     ApplyLimbSprite(view, middle);
                 }
             }
         }
 
-        private static void ApplyLimbSprite(WoundView view, Image image, Image head = null)
+        private static void ApplyLimbSprite(WoundView view, Image image)
         {
             if (image == null || image.sprite == null ||
                 !LimbFilesBySprite.TryGetValue(image.sprite.name, out var fileName))
                 return;
 
-            var offset = Vector2.zero;
-            var rect = image.rectTransform;
-            if (fileName == "handOutline.png" && head != null && rect.parent != null)
-            {
-                var centerX = rect.parent.InverseTransformPoint(head.rectTransform.position).x;
-                var delta = centerX - rect.localPosition.x;
-                if (!Mathf.Approximately(delta, 0f))
-                    offset.x = Mathf.Sign(delta) * HandInwardOffset;
-            }
-
-            ApplySprite(view, image, fileName, offset);
+            ApplySprite(view, image, fileName);
         }
 
-        private static void ApplySprite(WoundView view, Image image, string fileName, Vector2 offset = default)
+        private static void ApplySprite(WoundView view, Image image, string fileName)
         {
             if (image == null || image.sprite == null)
                 return;
@@ -163,17 +185,10 @@ namespace MothCharacterMod.Patches
 
             var rect = image.rectTransform;
             var replacements = ReplacementsByView.GetOrCreateValue(view);
-            var originalPosition = rect.anchoredPosition;
-            if (replacements.TryGetValue(image, out var previous) && originalPosition == previous.AppliedPosition)
-                originalPosition = previous.OriginalPosition;
-
-            var appliedPosition = originalPosition + offset;
             replacements[image] = new ImageReplacement(
-                original, replacement, rect.anchorMax, rect.sizeDelta, originalPosition, appliedPosition);
+                original, replacement, rect.anchorMax, rect.sizeDelta);
             image.sprite = replacement;
             image.SetNativeSize();
-            if (offset != Vector2.zero)
-                rect.anchoredPosition = appliedPosition;
             Plugin.Logger.LogInfo($"[MothWoundView] Applied {fileName}");
         }
 
@@ -190,19 +205,12 @@ namespace MothCharacterMod.Patches
                     continue;
 
                 var rect = image.rectTransform;
-                var restorePosition = state.OriginalPosition != state.AppliedPosition &&
-                    rect.anchoredPosition == state.AppliedPosition;
                 if (image.sprite == state.Replacement)
                 {
                     image.sprite = state.Original;
                     rect.anchorMax = state.AnchorMax;
                     rect.sizeDelta = state.SizeDelta;
                 }
-
-                if (!restorePosition)
-                    continue;
-
-                rect.anchoredPosition = state.OriginalPosition;
             }
 
             replacements.Clear();
@@ -210,24 +218,18 @@ namespace MothCharacterMod.Patches
 
         private readonly struct ImageReplacement
         {
-            public ImageReplacement(
-                Sprite original, Sprite replacement, Vector2 anchorMax, Vector2 sizeDelta,
-                Vector2 originalPosition, Vector2 appliedPosition)
+            public ImageReplacement(Sprite original, Sprite replacement, Vector2 anchorMax, Vector2 sizeDelta)
             {
                 Original = original;
                 Replacement = replacement;
                 AnchorMax = anchorMax;
                 SizeDelta = sizeDelta;
-                OriginalPosition = originalPosition;
-                AppliedPosition = appliedPosition;
             }
 
             public Sprite Original { get; }
             public Sprite Replacement { get; }
             public Vector2 AnchorMax { get; }
             public Vector2 SizeDelta { get; }
-            public Vector2 OriginalPosition { get; }
-            public Vector2 AppliedPosition { get; }
         }
     }
 }
