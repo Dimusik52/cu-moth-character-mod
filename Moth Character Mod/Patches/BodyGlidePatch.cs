@@ -41,7 +41,8 @@ namespace MothCharacterMod.Patches
                 held = moth.WantsToGlide;
             }
 
-            if (!held || __instance.inWater || __instance.grounded ||
+            if (!held || __instance.inWater || MothCharacter.HasSoakedWings(__instance) ||
+                __instance.grounded ||
                 !__instance.standing || __instance.currentClimbable != null)
                 return;
 

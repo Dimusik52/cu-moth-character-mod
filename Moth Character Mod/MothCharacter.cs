@@ -49,6 +49,8 @@ namespace MothCharacterMod
         private Sprite _originalEyesGoneHealed;
         private Sprite _originalNoseBleed;
 
+        private const float SoakedWingsThreshold = 45f;
+
         private void Start()
         {
             var renderersBySprite = GetComponentsInChildren<SpriteRenderer>(true)
@@ -203,6 +205,11 @@ namespace MothCharacterMod
             var pngBytes = buffer.ToArray();
 
             return pngBytes;
+        }
+
+        internal static bool HasSoakedWings(Body body)
+        {
+            return body.wetness > SoakedWingsThreshold;
         }
 
         private Sprite ReplaceHeadSprite(Sprite original)

@@ -30,8 +30,11 @@ namespace MothCharacterMod.Patches
             if (!Input.GetKeyDown(KeyBinds.GetBind("jump")))
                 return;
 
+            if (__instance.GetComponent<MothCharacter>() == null) return;
+
             bool predictOnClient = MultiplayerApi.IsRunning && !MultiplayerApi.IsServer;
-            TryApplyAirJump(__instance, predictOnClient, out _);
+            if (!TryApplyAirJump(__instance, predictOnClient, out var reason))
+                Plugin.Logger.LogInfo($"[AirJump] Local attempt rejected: {reason}");
         }
 
         internal static bool TryApplyAirJump(Body body, bool predictOnClient, out string rejectionReason)
@@ -48,6 +51,7 @@ namespace MothCharacterMod.Patches
                 _ when !body.movingAllowed => "movement blocked",
                 _ when body.forceWalk => "forced to walk",
                 _ when body.inWater => "in water",
+                _ when MothCharacter.HasSoakedWings(body) => "soaked wings",
                 _ when body.currentClimbable != null => "climbing",
                 _ when body.stamina < AirJumpStaminaCost => $"insufficient stamina ({body.stamina:F2})",
                 _ when body.maxEncumberance <= 0f => "carry capacity not available",
