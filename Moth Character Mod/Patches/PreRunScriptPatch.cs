@@ -134,12 +134,22 @@ namespace MothCharacterMod.Patches
                 {
                     __instance.charSelectName.text = "[SAW-??] «Moth»";
                     __instance.charSelectNotes.text = """
-                        [FAMILY] "test"
-                        [CALLOUT_QUOTE] "test"
-                        [SUCCESS_PREDICTION] "???%"
-                        [NOTES] "test"
+                        [FAMILY] "Insectoid"
+                        [CALLOUT_QUOTE] "Where are we going?.."
+                        [SUCCESS_PREDICTION] "0.00253%"
+                        [NOTES] "Friendly"
                         """;
-                    __instance.charSelectQuirks.text = "MOTH_SELECT_QUIRKS_TEXT";
+                    __instance.charSelectQuirks.text = """
+                        [LIGHT_ON_YOUR_FEET] - Jump again in midair or hold Jump to glide. Carrying too much makes both cost more stamina. A heavy overload grounds your glide entirely.
+                        [SOAKED_WINGS] - Wet wings can't carry you. You lose your double jump and glide until you dry off, but you dry faster than most.
+                        [NIGHT_EYES] - You see better in the dark, and nearby lights seem to reach farther.
+                        [CLOTH_EATER] - Some clothing, cloth goods, and foliage make a decent snack. Drag them onto Bite to take a mouthful.
+                        [PICKY_STOMACH] - Some foods, including certain fruits and soup, come right back up.
+                        [INSULATED] - Your coat slows how quickly you cool down or heat up.
+                        [LOW_BLOOD_VOLUME] - You carry just 4.5 litres of blood.
+                        [FRAGILE_LIMBS] - Hard landings and collisions do more damage to your arms and legs, making fractures and dislocations more likely.
+                        [SLOW_LEARNER] - You gain 20% less STR and INT experience.
+                        """;
                     __instance.charSelectStats.text = $""" 
                         [STR] {MothCharacter.StartingSTR}
                         [RES] {MothCharacter.StartingRES}
