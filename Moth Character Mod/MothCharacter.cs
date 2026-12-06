@@ -25,6 +25,7 @@ namespace MothCharacterMod
         internal const int StartingINT = 9;
 
         private const float StrengthGainMultiplier = 0.8f;
+        private const float IntelligenceGainMultiplier = 0.8f;
 
         private static readonly string[] BodySpriteNames =
         {
@@ -59,7 +60,26 @@ namespace MothCharacterMod
 
         private void Start()
         {
-            GetComponent<Body>().skills.STRGainMult = StrengthGainMultiplier;
+            var body = GetComponent<Body>();
+
+            body.skills.STRGainMult = StrengthGainMultiplier;
+            body.skills.INTGainMult = IntelligenceGainMultiplier;
+
+            var furColors = new Gradient();
+            furColors.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color32(194, 194, 194, 255), 0f),
+                    new GradientColorKey(new Color32(218, 218, 218, 255), 0.5f),
+                    new GradientColorKey(Color.white, 1f),
+                },
+                new[]
+                {
+                    new GradientAlphaKey(1f, 0f),
+                    new GradientAlphaKey(1f, 1f),
+                });
+
+            body.furColors = furColors;
 
             var renderersBySprite = GetComponentsInChildren<SpriteRenderer>(true)
                 .Where(renderer => renderer.sprite != null)

@@ -25,7 +25,7 @@ namespace MothCharacterMod.Patches
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(120f, 120f);
             rect.anchoredPosition = new Vector2(
-                camera.radialCircle.rectTransform.rect.width * 0.5f + 350f, 0f);
+                -(camera.radialCircle.rectTransform.rect.width * 0.5f + 350f), 0f);
 
             var background = target.GetComponent<Image>();
             background.sprite = camera.radialCircle.sprite;
