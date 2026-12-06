@@ -2,7 +2,7 @@
 
 **Casualties: Unknown** · [English](README.md) · [Авторы спрайтов](#credits)
 
-<img src="./Moth Character Mod/assets/motthew/Head/experimentHead.png" alt="Moth" width="120">
+![Moth](docs/moth-portrait.png)
 
 **Moth** — четвёртый игровой персонаж для Casualties: Unknown. Его можно выбрать в одиночной игре и в лобби Casualties: Together. У него свои спрайты тела, мимика, портрет и графика панели здоровья, включая слои травм. Выбор Moth сохраняется при продолжении забега.
 
