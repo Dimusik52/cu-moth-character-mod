@@ -2,9 +2,9 @@
 
 **Casualties: Unknown** · [Русский](README.ru.md) · [Credits](#credits)
 
-![Moth](<./Moth Character Mod/assets/motthew/Head/experimentHead.png>)
+<img src="./Moth Character Mod/assets/motthew/Head/experimentHead.png" alt="Moth" width="120">
 
-**Moth**is a fourth playable character for Casualties: Unknown. You can select Moth in single-player or in a Casualties: Together lobby. Moth has custom body sprites, facial expressions, a selection portrait, and health-panel art with injury overlays. Your character choice carries over when you resume a run.
+**Moth** is a fourth playable character for Casualties: Unknown. You can select Moth in single-player or in a Casualties: Together lobby. Moth has custom body sprites, facial expressions, a selection portrait, and health-panel art with injury overlays. Your character choice carries over when you resume a run.
 
 ## Playing as Moth
 
