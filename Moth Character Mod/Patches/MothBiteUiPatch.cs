@@ -24,8 +24,6 @@ namespace MothCharacterMod.Patches
             rect.SetParent(camera.radialMenu, false);
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(120f, 120f);
-            rect.anchoredPosition = new Vector2(
-                -(camera.radialCircle.rectTransform.rect.width * 0.5f + 350f), 0f);
 
             var background = target.GetComponent<Image>();
             background.sprite = camera.radialCircle.sprite;
@@ -85,6 +83,12 @@ namespace MothCharacterMod.Patches
                 _biteTarget.GetComponent<Image>().color = hovered
                     ? new Color(0.4f, 0.4f, 0.4f, 0.9f)
                     : new Color(0f, 0f, 0f, 0.66f);
+                var rect = (RectTransform)_biteTarget.transform;
+                float distance = __instance.radialCircle.rectTransform.rect.width * 0.5f + 350f;
+                float direction = MothSettings.BiteOnLeft ? -1f : 1f;
+
+                rect.anchoredPosition = new Vector2(direction * distance, 0f);
+                rect.localScale = Vector3.one * MothSettings.BiteScale;
             }
         }
 

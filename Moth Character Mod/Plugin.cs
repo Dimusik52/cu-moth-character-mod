@@ -41,6 +41,8 @@ namespace MothCharacterMod
 
             SaveRegistry.RegisterBodyProvider($"{ModGUID}.character", new MothCharacterSaveProvider());
 
+            MothSettings.Register();
+
             _harmony.PatchAll();
             TogetherCharacterPatch.Register(_harmony);
             WoundViewPatch.RegisterTogether(_harmony);
