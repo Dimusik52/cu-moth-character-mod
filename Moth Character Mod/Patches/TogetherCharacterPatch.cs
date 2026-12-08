@@ -33,6 +33,9 @@ namespace MothCharacterMod.Patches
         private static PropertyInfo _syncInfoNetworkId;
         private static PropertyInfo _syncInfoItem;
         private static FieldInfo _networkIdValue;
+
+        private static Type _netBodyType;
+        private static MethodInfo _forceCharacterHealth;
         internal static void Register(Harmony harmony) 
         {
             RegisterBodyLogging(harmony);
@@ -231,6 +234,13 @@ namespace MothCharacterMod.Patches
 
         private static bool ResolveBiteItemSync()
         {
+            _netBodyType = AccessTools.TypeByName("Together.NetBody");
+            var medicalSyncType = AccessTools.TypeByName("Together.MedicalSync");
+
+            _forceCharacterHealth = medicalSyncType != null && _netBodyType != null
+                ? AccessTools.Method(medicalSyncType, "ForceHealth", new[] { _netBodyType })
+                : null;
+
             var itemSync = AccessTools.TypeByName("Together.ItemSync");
             var syncInfo = AccessTools.TypeByName("Together.SyncInfo");
             var networkId = AccessTools.TypeByName("Together.knetid");
@@ -387,6 +397,14 @@ namespace MothCharacterMod.Patches
             }
 
             bool accepted = MothFood.TryBite(body, item);
+
+            if (accepted && _forceCharacterHealth != null && _netBodyType != null)
+            {
+                var netBody = body.GetComponent(_netBodyType);
+                if (netBody != null)
+                    _forceCharacterHealth.Invoke(null, new object[] { netBody });
+            }
+
             Plugin.Logger.LogInfo($"[Bite] player={senderId}, item={itemId}, accepted={accepted}");
             return null;
         }
