@@ -28,7 +28,7 @@ namespace MothCharacterMod
     {
         public const string ModGUID = "cu.mothcharactermod";
         public const string ModName = "Moth Character Mod";
-        public const string ModVersion = "1.0.0";
+        public const string ModVersion = "1.0.1";
 
         internal static new ManualLogSource Logger;
         private readonly Harmony _harmony = new(ModGUID);
