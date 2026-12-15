@@ -26,6 +26,7 @@ namespace MothCharacterMod
 
         private const float StrengthGainMultiplier = 0.8f;
         private const float IntelligenceGainMultiplier = 0.8f;
+        private const float BloodVolumeScale = 0.9f;
 
         private static readonly string[] BodySpriteNames =
         {
@@ -46,6 +47,7 @@ namespace MothCharacterMod
         private readonly Dictionary<Sprite, Sprite> _headReplacements = new();
 
         private FacialExpression _face;
+        private float? _originalBloodScale;
         private Sprite _originalHead;
         private Sprite _originalHeadMouth;
         private Sprite _originalHeadMouthHalf;
@@ -64,6 +66,8 @@ namespace MothCharacterMod
 
             body.skills.STRGainMult = StrengthGainMultiplier;
             body.skills.INTGainMult = IntelligenceGainMultiplier;
+            _originalBloodScale = body.bloodScale;
+            body.bloodScale = BloodVolumeScale;
 
             var furColors = new Gradient();
             furColors.SetKeys(
@@ -166,6 +170,9 @@ namespace MothCharacterMod
 
         private void OnDestroy()
         {
+            if (_originalBloodScale.HasValue && TryGetComponent<Body>(out var body))
+                body.bloodScale = _originalBloodScale.Value;
+
             if (_face != null)
             {
                 _face.defaultHead = RestoreHeadSprite(_face.defaultHead, _originalHead);
